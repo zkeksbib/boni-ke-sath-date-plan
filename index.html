@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Access Authorization Interface</title>
+    <style>
+        :root {
+            --accent-color: #ff477e;
+            --bg-gradient: linear-gradient(135deg, #0f0c20 0%, #15102a 100%);
+            --panel-bg: rgba(255, 255, 255, 0.06);
+            --panel-border: rgba(255, 255, 255, 0.1);
+            --text-light: #f8f9fa;
+            --text-muted: #a0aec0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: '-apple-system', BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-light);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Matrix Canvas Background (Initially Hidden) */
+        #matrix-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            opacity: 0;
+            transition: opacity 1s ease;
+            pointer-events: none;
+        }
+
+        .container {
+            background: var(--panel-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--panel-border);
+            padding: 40px 30px;
+            border-radius: 28px;
+            width: 100%;
+            max-width: 460px;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+            min-height: 420px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            z-index: 5;
+        }
+
+        .screen {
+            display: none;
+            width: 100%;
+        }
+
+        .screen.active {
+            display: block;
+            animation: fadeIn 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            font-size: 1.6rem;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+            margin-bottom: 12px;
+            line-height: 1.3;
+        }
+
+        .sub-text {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-bottom: 30px;
+            font-weight: 400;
+        }
+
+        .code-input-wrapper {
+            margin-bottom: 25px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 16px;
+            border-radius: 14px;
+            font-size: 1.2rem;
+            color: #fff;
+            text-align: center;
+            outline: none;
+            letter-spacing: 2px;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent-color);
+        }
+
+        .btn-layout {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin-top: 40px;
+            min-height: 120px;
+            width: 100%;
+            position: relative;
+        }
+
+        button {
+            padding: 15px 35px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 14px;
+            cursor: pointer;
+            border: none;
+            transition: background-color 0.2s, transform 0.1s;
+            width: 100%;
+            max-width: 90%;
+        }
+
+        .btn-action {
+            background-color: var(--accent-color);
+            color: white;
+            box-shadow: 0 4px 20px rgba(255, 71, 126, 0.25);
+        }
+
+        .btn-action:hover {
+            background-color: #f72585;
+        }
+
+        /* Ultimate Runaway Target Button */
+        .btn-target-runaway {
+            background-color: var(--accent-color);
+            color: white;
+            position: absolute;
+            z-index: 99999;
+            box-shadow: 0 6px 25px rgba(255, 71, 126, 0.4);
+            user-select: none;
+            -webkit-user-select: none;
+            white-space: nowrap;
+            width: auto;
+            min-width: 140px;
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 25px;
+            max-height: 310px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .grid-layout::-webkit-scrollbar {
+            width: 4px;
+        }
+        .grid-layout::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .select-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            overflow: hidden;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.2s ease;
+        }
+
+        .select-card img {
+            width: 100%;
+            height: 95px;
+            object-fit: cover;
+            opacity: 0.85;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .card-details {
+            padding: 12px;
+        }
+
+        .card-title {
+            font-weight: 600;
+            font-size: 0.88rem;
+            color: var(--text-light);
+            margin-bottom: 3px;
+        }
+
+        .card-desc {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+
+        .select-card:hover {
+            border-color: rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .select-card.active-choice {
+            border-color: var(--accent-color);
+            background: rgba(255, 71, 126, 0.08);
+        }
+
+        .select-card.active-choice .card-title {
+            color: var(--accent-color);
+        }
+
+        input[type="date"] {
+            width: 100%;
+            padding: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 14px;
+            font-size: 1.1rem;
+            color: #fff;
+            text-align: center;
+            font-weight: 500;
+            margin-bottom: 20px;
+            outline: none;
+        }
+
+        .summary-panel {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-left: 4px solid var(--accent-color);
+            padding: 22px;
+            border-radius: 16px;
+            text-align: left;
+            margin-bottom: 25px;
+        }
+
+        .summary-item {
+            margin-bottom: 12px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            display: flex;
+        }
+
+        .summary-item strong {
+            color: var(--text-muted);
+            min-width: 90px;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="matrix-canvas"></canvas>
+
+    <div class="container">
+        
+        <div class="screen active" id="scr-lock">
+            <h1 style="letter-spacing: 1px;">UNLOCK ACCESS</h1>
+            <p class="sub-text">Enter secure authorization code to proceed</p>
+            <div class="code-input-wrapper">
+                <input type="text" id="access-code" placeholder="DD-MM-YYYY" autocomplete="off">
+            </div>
+            <button class="btn-action" onclick="verifyAccessCode()">Verify Credentials</button>
+        </div>
+
+        <div class="screen" id="scr-challenge">
+            <h1 style="font-size: 1.8rem; margin-bottom: 5px; position: relative; z-index: 10;">Kya Gullayyy Ready ha? 🐰🎀</h1>
+            <p class="sub-text" style="position: relative; z-index: 10;">System Overrides Activated. Confirm status.</p>
+            <div class="btn-layout" id="runaway-container">
+                <button class="btn-target-runaway" id="btn-haan">Haan 😛</button>
+            </div>
+        </div>
+
+        <div class="screen" id="scr-date">
+            <h1>Schedule Architecture</h1>
+            <p class="sub-text">Lock optimal timeline parameter:</p>
+            <input type="date" id="date-select">
+            <div class="grid-layout">
+                <div class="select-card" onclick="setSingleChoice(this, 'time', 'Premium Morning Slots ☀️')">
+                    <img src="https://images.unsplash.com/photo-1507133750040-4a8f57021571?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Morning Sync ☕</div><div class="card-desc">Coffee & Architectural Light</div></div>
+                </div>
+                <div class="select-card" onclick="setSingleChoice(this, 'time', 'Midday Engagements 🌤️')">
+                    <img src="https://images.unsplash.com/photo-1543007630-9710e4a00a20?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Midday Luncheon 🌤️</div><div class="card-desc">Sleek Resto Conversations</div></div>
+                </div>
+                <div class="select-card" onclick="setSingleChoice(this, 'time', 'Prime Evening Setup 🌙')">
+                    <img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Prime Evening 🌙</div><div class="card-desc">Fine Dining Aesthetics</div></div>
+                </div>
+                <div class="select-card" onclick="setSingleChoice(this, 'time', 'Late Night Odyssey 🌌')">
+                    <img src="https://images.unsplash.com/photo-1494959764136-6be9eb3c261e?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Late Night Odyssey 🌌</div><div class="card-desc">Secret High-Drive Vibe</div></div>
+                </div>
+            </div>
+            <button class="btn-action" onclick="goToBrandScreen()">Proceed to Attire</button>
+        </div>
+
+        <div class="screen" id="scr-brand">
+            <h1>Couture Selection</h1>
+            <p class="sub-text">Select high-end aesthetic profile:</p>
+            <div class="grid-layout">
+                <div class="select-card" onclick="setSingleChoice(this, 'brand', 'Misha Lakhani Premium 💎')">
+                    <img src="https://images.unsplash.com/photo-1610030469983-98e550d6193c?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Misha Lakhani 💎</div><div class="card-desc">Boho-Chic Elite Ethnic</div></div>
+                </div>
+                <div class="select-card" onclick="setSingleChoice(this, 'brand', 'Faraz Manan Premium Silk 👑')">
+                    <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Faraz Manan 👑</div><div class="card-desc">Ultra-Luxe Contemporary</div></div>
+                </div>
+                <div class="select-card" onclick="setSingleChoice(this, 'brand', 'ZARA Studio Editorial 🖤')">
+                    <img src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?q=80&w=400">
+                    <div class="card-details"><div class="card-title">ZARA Editorial 🖤</div><div class="card-desc">Clean Western Avant-Garde</div></div>
+                </div>
+                <div class="select-card" onclick="setSingleChoice(this, 'brand', 'Rastah High Street Fusion ⚡')">
+                    <img src="https://images.unsplash.com/photo-1496747611176-843222e1e57c?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Rastah Luxury ⚡</div><div class="card-desc">Global South Gen-Z Statement</div></div>
+                </div>
+            </div>
+            <button class="btn-action" onclick="goToHeelsScreen()">Proceed to Footwear</button>
+        </div>
+
+        <div class="screen" id="scr-heels">
+            <h1>Footwear Protocol</h1>
+            <p class="sub-text">Pick the statement steps:</p>
+            <div class="grid-layout">
+                <div class="select-card" onclick="setSingleChoice(this, 'heels', 'Amina Muaddi Begum Glass Heeled 💎')">
+                    <img src="https://images.unsplash.com/photo-1535043934128-cf0b28d52f95?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Amina Muaddi 💎</div><div class="card-desc">Signature Pyramid Glass Heels</div></div>
+                </div>
+                <div class="select-card" onclick="setSingleChoice(this, 'heels', 'Mach & Mach Crystal Double Bow ✨')">
+                    <img src="https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Mach & Mach ✨</div><div class="card-desc">Sleek Crystal Silk Stilettos</div></div>
+                </div>
+                <div class="select-card" onclick="setSingleChoice(this, 'heels', 'Christian Louboutin Red Bottoms 🔴')">
+                    <img src="https://images.unsplash.com/photo-1543163521-1bf539c55dd2?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Louboutin 🔴</div><div class="card-desc">Iconic Sleek Red Soles</div></div>
+                </div>
+                <div class="select-card" onclick="setSingleChoice(this, 'heels', 'Hermès Paris Minimalist Mules 👑')">
+                    <img src="https://images.unsplash.com/photo-1603252109303-2751441dd157?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Hermès Mules 👑</div><div class="card-desc">Quiet Luxury Fine Fit</div></div>
+                </div>
+            </div>
+            <button class="btn-action" onclick="goToFoodScreen()">Proceed to Gastronomy</button>
+        </div>
+
+        <div class="screen" id="scr-food">
+            <h1>Gastronomy Menu</h1>
+            <p class="sub-text">Curate multiple luxury palate preferences:</p>
+            <div class="grid-layout">
+                <div class="select-card" onclick="setMultipleChoices(this, 'Truffle Fries & Loaded Sliders 🍟')">
+                    <img src="https://images.unsplash.com/photo-1576107232684-1279f390859f?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Truffle & Sliders 🍟</div><div class="card-desc">Upscale Cafe Comfort Fuel</div></div>
+                </div>
+                <div class="select-card" onclick="setMultipleChoices(this, 'Premium Mutton Kunna & Garlic Naan 👑')">
+                    <img src="https://images.unsplash.com/photo-1633945274405-b6c8069047b0?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Premium Kunna 👑</div><div class="card-desc">High-End Authentic Slow-Cooked</div></div>
+                </div>
+                <div class="select-card" onclick="setMultipleChoices(this, 'Artisanal Lotus French Toast & Cold Brew ☕')">
+                    <img src="https://images.unsplash.com/photo-1563887522-6609ac11c5e7?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Lotus Toast & Brew ☕</div><div class="card-desc">Aesthetic Brunch Chemistry</div></div>
+                </div>
+                <div class="select-card" onclick="setMultipleChoices(this, 'Sushi Platter & Dynamic Dynamite Prawns 🍣')">
+                    <img src="https://images.unsplash.com/photo-1612927601601-6638404737ce?q=80&w=400">
+                    <div class="card-details"><div class="card-title">Sushi & Prawns 🍣</div><div class="card-desc">Fine Pan-Asian Cravings</div></div>
+                </div>
+            </div>
+            <button class="btn-action" onclick="compileFinalManifest()">Lock Configurations</button>
+        </div>
+
+        <div class="screen" id="scr-summary">
+            <h1 style="color: var(--accent-color); margin-bottom: 5px;">Layout Secured!</h1>
+            <p class="sub-text">Data packed and synchronized successfully.</p>
+            <div class="summary-panel">
+                <div class="summary-item"><strong>Date:</strong> <span id="lbl-date">...</span></div>
+                <div class="summary-item"><strong>Timeline:</strong> <span id="lbl-time">...</span></div>
+                <div class="summary-item"><strong>Couture:</strong> <span id="lbl-brand">...</span></div>
+                <div class="summary-item"><strong>Footwear:</strong> <span id="lbl-heels">...</span></div>
+                <div class="summary-item"><strong>Palate:</strong> <span id="lbl-food">...</span></div>
+            </div>
+            <button class="btn-action" onclick="copyManifestData(this)">Copy Manifest Details 📋</button>
+        </div>
+
+    </div>
+
+    <script>
+        let centralRegistry = { date: "", time: "", brand: "", heels: "", gastronomy: [] };
+        let runCount = 0;
+        let matrixInterval;
+
+        const formattedToday = new Date().toISOString().split('T')[0];
+        document.getElementById('date-select').setAttribute('min', formattedToday);
+        document.getElementById('date-select').value = formattedToday;
+
+        function navigateTo(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            
+            // Manage Matrix canvas trigger
+            const canvas = document.getElementById('matrix-canvas');
+            if(screenId === 'scr-challenge') {
+                canvas.style.opacity = "0.25";
+                initMatrixEngine();
+            } else {
+                canvas.style.opacity = "0";
+                clearInterval(matrixInterval);
+            }
+        }
+
+        function verifyAccessCode() {
+            const entered = document.getElementById('access-code').value.trim();
+            if(entered === "30-05-2007") {
+                navigateTo('scr-challenge');
+                initDefensiveButton();
+            } else {
+                alert("ACCESS DENIED: Invalid Security Credentials.");
+            }
+        }
+
+        // --- MATRIX ENGINE ---
+        function initMatrixEngine() {
+            const canvas = document.getElementById('matrix-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*";
+            const fontSize = 16;
+            const columns = canvas.width / fontSize;
+            const rainDrops = Array.from({ length: columns }).fill(1);
+
+            function draw() {
+                ctx.fillStyle = 'rgba(15, 12, 32, 0.05)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#0f0'; // Cyber Green Matrix Rain
+                ctx.font = fontSize + 'px monospace';
+
+                for (let i = 0; i < rainDrops.length; i++) {
+                    const text = alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+                    ctx.fillText(text, i * fontSize, rainDrops[i] * fontSize);
+                    if (rainDrops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                        rainDrops[i] = 0;
+                    }
+                    rainDrops[i]++;
+                }
+            }
+            matrixInterval = setInterval(draw, 30);
+            window.addEventListener('resize', () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            });
+        }
+
+        // --- DEFENSIVE RUNAWAY BUTTON MECHANICS ---
+        function initDefensiveButton() {
+            const btn = document.getElementById("btn-haan");
+            
+            // Completely disable standard clicks
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                triggerEscape();
+            });
+
+            // Laptop Torment Setup (Mouse Proximity trigger)
+            document.addEventListener('mousemove', (e) => {
+                const currentScreen = document.getElementById('scr-challenge');
+                if(!currentScreen.classList.contains('active')) return;
+
+                const bx = btn.getBoundingClientRect();
+                const btnX = bx.left + bx.width / 2;
+                const btnY = bx.top + bx.height / 2;
+
+                // Distance calculation between cursor and button center
+                const distance = Math.hypot(e.clientX - btnX, e.clientY - btnY);
+
+                // If cursor gets within 85 pixels on Laptop, trigger escape immediately to torture them
+                if (distance < 85) {
+                    triggerEscape();
+                }
+            });
+
+            // Mobile Device Specific Escape Trigger
+            btn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                triggerEscape();
+            });
+        }
+
+        function triggerEscape() {
+            runCount++;
+            
+            // Automatic structural shift once fatigue limit hits
+            if (runCount >= 6) {
+                navigateTo('scr-date');
+                return;
+            }
+
+            const btn = document.getElementById("btn-haan");
+            const padding = 30;
+
+            // Strict calculation keeps it bounded inside viewable viewport (safe from moving out of screen)
+            const maxX = window.innerWidth - btn.offsetWidth - padding;
+            const maxY = window.innerHeight - btn.offsetHeight - padding;
+
+            let rx = Math.floor(Math.random() * (maxX - padding + 1)) + padding;
+            let ry = Math.floor(Math.random() * (maxY - padding + 1)) + padding;
+
+            btn.style.left = rx + "px";
+            btn.style.top = ry + "px";
+            btn.style.transition = "left 0.08s ease-out, top 0.08s ease-out"; // Crazy fast reflexes
+        }
+
+        function setSingleChoice(element, category, value) {
+            element.parentElement.querySelectorAll('.select-card').forEach(c => c.classList.remove('active-choice'));
+            element.classList.add('active-choice');
+            centralRegistry[category] = value;
+        }
+
+        function setMultipleChoices(element, value) {
+            element.classList.toggle('active-choice');
+            if(element.classList.contains('active-choice')) {
+                centralRegistry.gastronomy.push(value);
+            } else {
+                centralRegistry.gastronomy = centralRegistry.gastronomy.filter(item => item !== value);
+            }
+        }
+
+        function goToBrandScreen() {
+            centralRegistry.date = document.getElementById('date-select').value;
+            if(!centralRegistry.time) { alert("Please pick a schedule synchronization parameter."); return; }
+            navigateTo('scr-brand');
+        }
+
+        function goToHeelsScreen() {
+            if(!centralRegistry.brand) { alert("Please select a design couture house."); return; }
+            navigateTo('scr-heels');
+        }
+
+        function goToFoodScreen() {
+            if(!centralRegistry.heels) { alert("Please select an optimized footwear profile."); return; }
+            navigateTo('scr-food');
+        }
+
+        function compileFinalManifest() {
+            if(centralRegistry.gastronomy.length === 0) { alert("Palate choices cannot be left blank."); return; }
+
+            const configDate = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const prettyDate = new Date(centralRegistry.date).toLocaleDateString("en-US", configDate);
+
+            document.getElementById('lbl-date').innerText = prettyDate;
+            document.getElementById('lbl-time').innerText = centralRegistry.time;
+            document.getElementById('lbl-brand').innerText = centralRegistry.brand;
+            document.getElementById('lbl-heels').innerText = centralRegistry.heels;
+            document.getElementById('lbl-food').innerText = centralRegistry.gastronomy.join(', ');
+
+            navigateTo('scr-summary');
+        }
+
+        function copyManifestData(btn) {
+            const compiledStr = `💼 Premium Schedule Synchronized!\n📅 Date Matrix: ${document.getElementById('lbl-date').innerText}\n⏰ Timeline: ${centralRegistry.time}\n👗 Couture: ${centralRegistry.brand}\n👠 Footwear: ${centralRegistry.heels}\n🍴 Gastronomy: ${centralRegistry.gastronomy.join(', ')}\n👑 Status: Matchpoint secured. See you soon! 😉💎`;
+
+            navigator.clipboard.writeText(compiledStr).then(() => {
+                btn.innerText = "Locked & Copied! Send it to me now 🤍";
+                btn.style.backgroundColor = "#4caf50";
+                setTimeout(() => {
+                    btn.innerText = "Copy Manifest Details 📋";
+                    btn.style.backgroundColor = "var(--accent-color)";
+                }, 4000);
+            });
+        }
+    </script>
+</body>
+</html>
